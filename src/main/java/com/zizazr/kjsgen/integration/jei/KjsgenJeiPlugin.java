@@ -10,11 +10,14 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The kjsgen JEI plugin: captures the JEI runtime (so the recipe importer can read other mods'
- * categories) and, on JEI 19 (1.21+), registers the per-recipe "edit"/"remove" buttons.
+ * categories) and registers the per-recipe "edit"/"remove" buttons.
  *
- * <p>On JEI 19 the buttons are real recipe buttons ({@code IAdvancedRegistration#addRecipeButtonFactory}).
- * JEI 15 (1.20.1) has no button API, so there the buttons are drawn by {@link KjsJeiOverlay} (a
- * RENDER_POST hook that reads JEI's own bookmark-button position) — no plugin registration involved.
+ * <p>The buttons go through JEI's public button API
+ * ({@code IAdvancedRegistration#addRecipeButtonFactory}), which exists on JEI >= 19.27.0 (1.21+) and
+ * JEI >= 15.38.0 (1.20.1). Older JEI 15 builds have no such API, so the call fails with a linkage
+ * error, which is caught below and the mixins in {@code integration.jei.mixin} draw equivalent
+ * buttons instead. Exactly one of the two paths is live: {@code KjsJeiMixinPlugin} disables the
+ * mixins as soon as it sees the button API on the classpath.
  *
  * <p>This class is only ever classloaded by JEI itself (via the {@code @JeiPlugin} annotation scan),
  * so the hard references to the JEI API are safe.
@@ -31,12 +34,15 @@ public class KjsgenJeiPlugin implements IModPlugin {
 
     @Override
     public void registerAdvanced(IAdvancedRegistration registration) {
-        // On JEI 15 (1.20.1) there is no recipe-button API — the buttons are drawn by KjsJeiOverlay, so
-        // nothing is registered here. On JEI 19 (1.21+) they are real recipe buttons, registered below.
-        //? if >=1.21 {
-        /*registration.addRecipeButtonFactory(new JeiEditButtonController.Factory());
-        registration.addRecipeButtonFactory(new JeiDeleteButtonController.Factory());
-        *///?}
+        // Isolated in KjsJeiButtonRegistration so the button-API classes are resolved only inside this
+        // try: on a JEI without the API (JEI 15 below 15.38.0) that throws NoSuchMethodError /
+        // NoClassDefFoundError, which must not take the rest of the plugin down with it.
+        try {
+            KjsJeiButtonRegistration.register(registration);
+        } catch (Throwable t) {
+            KjsGen.LOGGER.info("kjsgen: JEI has no recipe-button API ({}), using the legacy mixin buttons",
+                    t.toString());
+        }
     }
 
     @Override

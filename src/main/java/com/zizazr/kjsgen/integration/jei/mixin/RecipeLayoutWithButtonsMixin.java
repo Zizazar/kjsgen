@@ -1,21 +1,20 @@
 package com.zizazr.kjsgen.integration.jei.mixin;
 
-// Makes kjsgen's edit/remove buttons real JEI buttons on each recipe: creates two GuiIconButtons when
-// the recipe's category maps to a kjsgen type, splices their input handlers into JEI's own
+// LEGACY path for JEI 15 builds older than 15.38.0, which have no public recipe-button API. Makes
+// kjsgen's edit/remove buttons real JEI buttons on each recipe: creates two GuiIconButtons when the
+// recipe's category maps to a kjsgen type, splices their input handlers into JEI's own
 // CombinedInputHandler (so JEI routes clicks to them exactly like the bookmark button), and draws them
-// stacked above JEI's bookmark button. Targets JEI 15's internal record; only applied when JEI is
-// present (see KjsJeiMixinPlugin).
+// stacked above JEI's bookmark button. On newer JEI KjsJeiMixinPlugin switches this off and
+// KjsgenJeiPlugin registers the buttons through the API instead.
 //? if <1.21 {
 import com.zizazr.kjsgen.integration.jei.KjsJeiButtonFactory;
 import com.zizazr.kjsgen.integration.jei.KjsRecipeButtonHolder;
-import mezz.jei.api.gui.IRecipeLayoutDrawable;
 import mezz.jei.common.util.ImmutableRect2i;
 import mezz.jei.gui.elements.GuiIconButton;
 import mezz.jei.gui.input.IUserInputHandler;
 import mezz.jei.gui.input.handlers.CombinedInputHandler;
 import mezz.jei.gui.recipes.RecipeBookmarkButton;
 import mezz.jei.gui.recipes.RecipeLayoutWithButtons;
-import mezz.jei.gui.recipes.RecipeTransferButton;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
 import org.spongepowered.asm.mixin.Mixin;
@@ -40,12 +39,18 @@ public abstract class RecipeLayoutWithButtonsMixin implements KjsRecipeButtonHol
     @Unique
     private GuiIconButton kjsgen$remove;
 
+    // Captures NO constructor arguments on purpose. RecipeLayoutWithButtons is a record whose
+    // component list has changed across JEI 15 (15.40.0.176 added `List<IconButton> extraButtons`),
+    // and a handler that mirrors the constructor args is rejected outright with
+    // InvalidInjectionException when they no longer match — a hard crash, not a skipped injection.
+    // Mixin allows a handler that takes only the CallbackInfo, so read the components off `this`
+    // instead: the record accessors exist in every JEI 15 build.
     @Inject(method = "<init>", at = @At("TAIL"))
-    private void kjsgen$createButtons(IRecipeLayoutDrawable<?> recipeLayout, RecipeTransferButton transferButton,
-                                      RecipeBookmarkButton bookmarkButton, CallbackInfo ci) {
-        kjsgen$bookmark = bookmarkButton;
-        kjsgen$edit = KjsJeiButtonFactory.editButton(recipeLayout);
-        kjsgen$remove = KjsJeiButtonFactory.removeButton(recipeLayout);
+    private void kjsgen$createButtons(CallbackInfo ci) {
+        RecipeLayoutWithButtons<?> self = (RecipeLayoutWithButtons<?>) (Object) this;
+        kjsgen$bookmark = self.bookmarkButton();
+        kjsgen$edit = KjsJeiButtonFactory.editButton(self.recipeLayout());
+        kjsgen$remove = KjsJeiButtonFactory.removeButton(self.recipeLayout());
     }
 
     @Inject(method = "createUserInputHandler", at = @At("RETURN"), cancellable = true)

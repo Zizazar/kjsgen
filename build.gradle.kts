@@ -60,6 +60,12 @@ repositories {
 
 val mc = property("minecraft_version") as String
 
+// Dev-runtime JEI can differ from the compile pin: kjsgen must keep working across a JEI generation
+// gap (JEI 15.40.0.176 reshaped RecipeLayoutWithButtons and added the public button API), so the
+// compile classpath uses the newest JEI while runClient can be pointed at an older one to exercise
+// the legacy mixin path. Only the 1.20.1 chunks define jei_runtime_version; elsewhere it falls back.
+val jeiRuntimeVersion = (findProperty("jei_runtime_version") ?: property("jei_version")) as String
+
 dependencies {
     // Architectury API — the cross-loader abstraction (events, networking, keybinds, Platform).
     // Its artifact is loader-specific, so pick the matching one for the active chunk.
@@ -81,7 +87,7 @@ dependencies {
         // JEI 15 recipe-button mixins in integration/jei/mixin reference JEI's internal gui classes
         // (mezz.jei.gui.*), which are not in the -api artifact. Full jar in the dev runtime too.
         modCompileOnly("mezz.jei:jei-$mc-fabric:${property("jei_version")}")
-        modLocalRuntime("mezz.jei:jei-$mc-fabric:${property("jei_version")}")
+        modLocalRuntime("mezz.jei:jei-$mc-fabric:$jeiRuntimeVersion")
 
         // 1.20.1 is the first Fabric target where KubeJS exists (KubeJS 6 / 2001.x ships a Fabric
         // build; 1.21.1 does not, which is why it's NeoForge-only). Dev-runtime only, so runClient can
@@ -98,7 +104,7 @@ dependencies {
         // Mekanism (10.4 API) and Create dev-runtime are Milestone B follow-ups.
         // JEI: the forge jar carries the api classes, so compile against it directly; full jar in runtime.
         modCompileOnly("mezz.jei:jei-$mc-forge:${property("jei_version")}")
-        modLocalRuntime("mezz.jei:jei-$mc-forge:${property("jei_version")}")
+        modLocalRuntime("mezz.jei:jei-$mc-forge:$jeiRuntimeVersion")
 
         // KubeJS 6 + its Rhino script engine (both Forge mods), dev-runtime only so runClient can
         // load exported scripts. KubeJS 6 has no tiny-java-server dep, so no forgeRuntimeLibrary here.
@@ -117,7 +123,7 @@ dependencies {
     if (mod.isNeoforge) {
         // JEI: API on the compile classpath, full jar only in the dev runtime.
         modCompileOnly("mezz.jei:jei-$mc-neoforge-api:${property("jei_version")}")
-        modLocalRuntime("mezz.jei:jei-$mc-neoforge:${property("jei_version")}")
+        modLocalRuntime("mezz.jei:jei-$mc-neoforge:$jeiRuntimeVersion")
 
         // KubeJS: dev-runtime only, so runClient can actually load the exported scripts.
         modLocalRuntime("dev.latvian.mods:kubejs-neoforge:${property("kubejs_version")}")

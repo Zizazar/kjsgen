@@ -1,8 +1,9 @@
 package com.zizazr.kjsgen.integration.jei;
 
-// JEI 19 only (bundled with 1.21.x); compiled out on 1.20.1-forge's JEI 15. See KjsgenJeiPlugin.
-//? if >=1.21 {
-/*import com.zizazr.kjsgen.KjsGen;
+// The per-recipe kjsgen buttons JEI draws through its public button API: IIconButtonController,
+// available on JEI >= 19.27.0 (1.21+) and >= 15.38.0 (1.20.1). On older JEI 15 the mixins in
+// ../mixin draw equivalent buttons instead — see KjsgenJeiPlugin and KjsJeiMixinPlugin.
+import com.zizazr.kjsgen.KjsGen;
 import com.zizazr.kjsgen.KjsGenClient;
 import com.zizazr.kjsgen.core.RecipeInstance;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
@@ -14,7 +15,7 @@ import mezz.jei.api.gui.inputs.IJeiUserInput;
 import mezz.jei.api.recipe.advanced.IRecipeButtonControllerFactory;
 import net.minecraft.network.chat.Component;
 
-/^*
+/**
  * The per-recipe "edit in kjsgen" button JEI draws next to each recipe layout.
  * Because JEI stacks extra buttons upward from the transfer button, this lands
  * directly above the bookmark ("favorites") button. Pressing it captures the
@@ -22,9 +23,9 @@ import net.minecraft.network.chat.Component;
  * vanilla editor on it (adding a new entry, or replacing an existing recipe of
  * the same type + output).
  *
- * @see JeiRecipeCapture
+ * @see JeiButtonSupport
  * @see KjsGenClient#openEditorWithCapturedRecipe(RecipeInstance)
- ^/
+ */
 final class JeiEditButtonController implements IIconButtonController {
     private final IDrawable icon;
     private final IRecipeLayoutDrawable<?> layout;
@@ -51,7 +52,7 @@ final class JeiEditButtonController implements IIconButtonController {
             return true;
         }
         try {
-            RecipeInstance recipe = JeiRecipeCapture.capture(layout);
+            RecipeInstance recipe = JeiButtonSupport.capture(layout);
             if (recipe != null) {
                 KjsGenClient.openEditorWithCapturedRecipe(recipe);
             }
@@ -61,7 +62,7 @@ final class JeiEditButtonController implements IIconButtonController {
         return true;
     }
 
-    /^* Registered with JEI in {@code registerAdvanced}; makes one controller per recipe layout. ^/
+    /** Registered with JEI in {@code registerAdvanced}; makes one controller per recipe layout. */
     static final class Factory implements IRecipeButtonControllerFactory {
         private final IDrawable icon = new KjsEditIcon("jei_edit.png", 16);
 
@@ -69,11 +70,10 @@ final class JeiEditButtonController implements IIconButtonController {
         public <T> IIconButtonController createButtonController(IRecipeLayoutDrawable<T> recipeLayoutDrawable) {
             // Only offer the button for categories a hand-authored kjsgen layout maps to;
             // returning null tells JEI not to draw a button for this recipe.
-            if (JeiLayoutImporter.mappedTypeFor(recipeLayoutDrawable).isEmpty()) {
+            if (JeiButtonSupport.mappedType(recipeLayoutDrawable).isEmpty()) {
                 return null;
             }
             return new JeiEditButtonController(icon, recipeLayoutDrawable);
         }
     }
 }
-*///?}

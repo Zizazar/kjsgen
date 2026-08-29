@@ -1,9 +1,10 @@
 package com.zizazr.kjsgen.integration.jei;
 
-// JEI 15 (1.20.1) helper: builds the actual JEI button objects (GuiIconButton — the same widget class
-// JEI's own bookmark/transfer buttons use) for a recipe, and captures the shown recipe into a
-// RecipeInstance. The buttons are wired into JEI's render + input flow by the mixins in ../mixin, so
-// they behave exactly like JEI's native recipe buttons. Only classloaded when JEI is present.
+// JEI 15 (1.20.1) helper: maps a JEI recipe layout to a kjsgen recipe type and captures the shown
+// recipe into a RecipeInstance. Both are used by the JEI-15.38+ button controllers via
+// JeiButtonSupport; on older JEI it also builds the actual button objects (GuiIconButton — the same
+// widget class JEI's own bookmark/transfer buttons use), which the mixins in ../mixin wire into JEI's
+// render + input flow. Only classloaded when JEI is present.
 //? if <1.21 {
 import com.zizazr.kjsgen.KjsGenClient;
 import com.zizazr.kjsgen.core.RecipeInstance;
@@ -70,6 +71,27 @@ public final class KjsJeiButtonFactory {
         IDrawable icon = new KjsEditIcon("jei_delete.png", 8);
         String idStr = id.toString();
         return new GuiIconButton(icon, button -> KjsGenClient.openRemovalsForRecipeId(idStr));
+    }
+
+    // ------------------------------------------------ shared with the public-API button controllers
+
+    /**
+     * The kjsgen recipe type this JEI layout maps to, or empty when the category is not mapped.
+     * Used by {@link JeiButtonSupport} so the JEI-15.38+ button controllers apply exactly the same
+     * category rules as the legacy mixin buttons.
+     */
+    public static <T> Optional<RecipeTypeDefinition> mappedTypeFor(IRecipeLayoutDrawable<T> layout) {
+        return Optional.ofNullable(mappedTypeFor(layout.getRecipeCategory(), layout.getRecipe()));
+    }
+
+    /** The recipe shown in this layout captured into a RecipeInstance, or null if unmapped. */
+    @Nullable
+    public static <T> RecipeInstance capture(IRecipeLayoutDrawable<T> layout) {
+        RecipeTypeDefinition type = mappedTypeFor(layout.getRecipeCategory(), layout.getRecipe());
+        if (type == null) {
+            return null;
+        }
+        return capture(type, layout.getRecipeSlotsView());
     }
 
     @Nullable
